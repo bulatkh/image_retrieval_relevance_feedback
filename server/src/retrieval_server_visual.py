@@ -30,6 +30,8 @@ class ProcessApplyFeedbackRequest(BaseModel):
     query: str
     top_k: int
     relevant_image_paths: List[str]
+    relevant_captions: str
+    irrelevant_captions: str
     annotator_json_boxes_list: List[Any]
     fuse_initial_query: bool = False
 
@@ -82,6 +84,8 @@ async def apply_feedback(request: ProcessApplyFeedbackRequest):
             query=request.query,
             top_k=request.top_k,
             relevant_image_paths=request.relevant_image_paths,
+            relevant_captions=request.relevant_captions,
+            irrelevant_captions=request.irrelevant_captions,
             annotator_json_boxes_list=request.annotator_json_boxes_list,
             fuse_initial_query=request.fuse_initial_query
         )
@@ -109,4 +113,4 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     port = args.port
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    uvicorn.run(app, host="0.0.0.0", port=port, log_level="error")

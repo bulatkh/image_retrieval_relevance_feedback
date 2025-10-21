@@ -108,9 +108,7 @@ async def startup_event():
 @app.post("/search", response_model=SearchResponse)
 async def search_images(request: SearchRequest):
     try:
-        print(request)
         images, scores, image_paths = retrieval_service.search_images(request.query, request.top_k)
-        print(images, scores, image_paths)
         images = [image_to_base64(img) for img in images]
         return SearchResponse(
             images=images,

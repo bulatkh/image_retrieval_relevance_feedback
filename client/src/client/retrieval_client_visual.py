@@ -31,6 +31,8 @@ class RemoteRetrievalClientVisual:
         query: str,
         top_k: int,
         relevant_image_paths: List[str],
+        relevant_captions: str,
+        irrelevant_captions: str,
         annotator_json_boxes_list: List[Optional[List[Dict[str, Any]]]],
         fuse_initial_query: bool = False
     ):
@@ -41,6 +43,8 @@ class RemoteRetrievalClientVisual:
                     "query": query,
                     "top_k": top_k,
                     "relevant_image_paths": relevant_image_paths,
+                    "relevant_captions": relevant_captions,
+                    "irrelevant_captions": irrelevant_captions,
                     "annotator_json_boxes_list": annotator_json_boxes_list,
                     "fuse_initial_query": fuse_initial_query
                 }

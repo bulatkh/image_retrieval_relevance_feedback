@@ -129,6 +129,8 @@ class RetrievalService:
         img_ids = img_ids.squeeze().tolist()
         retrieved_image_paths = [self.candidate_image_paths[i] for i in img_ids]
         print(retrieved_image_paths)
+        for path in retrieved_image_paths:
+            assert os.path.exists(path), f"Image path {path} does not exist"
         retrieved_images = [Image.open(path) for path in retrieved_image_paths]
         print(retrieved_images)
         retrieved_images = resize_images(
@@ -260,6 +262,8 @@ class RetrievalServiceVisual(RetrievalService):
         query: str,
         top_k: int,
         relevant_image_paths: List[str],
+        relevant_captions: Optional[str] = None,
+        irrelevant_captions: Optional[str] = None,
         annotator_json_boxes_list: Optional[List[Any]] = None,
         fuse_initial_query: bool = False,
     ):
@@ -274,25 +278,63 @@ class RetrievalServiceVisual(RetrievalService):
         irrelevant_segments = relevance_feedback_results["irrelevant_segments"]
 
         with torch.no_grad():
+            # Encode positive image segments into embeddings
             if relevant_segments is not None and relevant_segments:
-                positive_embeddings = self.wrapper.get_image_embeddings(
+                positive_image_embeddings = self.wrapper.get_image_embeddings(
                     self.wrapper.process_inputs(images=relevant_segments)
                 )
-                positive_embeddings = positive_embeddings.mean(dim=0)
+                positive_image_embeddings = positive_image_embeddings.mean(dim=0)
             else:
-                positive_embeddings = None
+                positive_image_embeddings = None
+            # Encode negative image segments into embeddings
             if irrelevant_segments is not None and irrelevant_segments:
-                negative_embeddings = self.wrapper.get_image_embeddings(
+                negative_image_embeddings = self.wrapper.get_image_embeddings(
                     self.wrapper.process_inputs(images=irrelevant_segments)
                 )
-                negative_embeddings = negative_embeddings.mean(dim=0)
+                negative_image_embeddings = negative_image_embeddings.mean(dim=0)
+            else:
+                negative_image_embeddings = None
+            # Encode positive text captions into embeddings
+            if relevant_captions is not None and relevant_captions:
+                positive_text_embeddings = self.wrapper.get_text_embeddings(
+                    self.wrapper.process_inputs(text=relevant_captions)
+                )
+                positive_text_embeddings = positive_text_embeddings.mean(dim=0)
+            else:
+                positive_text_embeddings = None
+            # Encode negative text captions into embeddings
+            if irrelevant_captions is not None and irrelevant_captions:
+                negative_text_embeddings = self.wrapper.get_text_embeddings(
+                    self.wrapper.process_inputs(text=irrelevant_captions)
+                )
+                negative_text_embeddings = negative_text_embeddings.mean(dim=0)
+            else:
+                negative_text_embeddings = None
+
+            # Combine positive image embeddings and text embeddings
+            if positive_image_embeddings is not None and positive_text_embeddings is not None:
+                positive_embeddings = (positive_image_embeddings + positive_text_embeddings) / 2
+            elif positive_image_embeddings is not None:
+                positive_embeddings = positive_image_embeddings
+            elif positive_text_embeddings is not None:
+                positive_embeddings = positive_text_embeddings
+            else:
+                positive_embeddings = None
+            # Combine negative image embeddings and text embeddings
+            if negative_image_embeddings is not None and negative_text_embeddings is not None:
+                negative_embeddings = (negative_image_embeddings + negative_text_embeddings) / 2
+            elif negative_image_embeddings is not None:
+                negative_embeddings = negative_image_embeddings
+            elif negative_text_embeddings is not None:
+                negative_embeddings = negative_text_embeddings
             else:
                 negative_embeddings = None
-            
+
             processed_query = self.wrapper.process_inputs(text=query)
             with torch.no_grad():
                 query_embedding = self.wrapper.get_text_embeddings(processed_query)
 
+            print("Fusing initial query embedding!")
             rocchio_query_embedding = (self.accumulated_query_embeddings["query_embedding"] + query_embedding) / 2 if (
                 fuse_initial_query
             ) else self.accumulated_query_embeddings["query_embedding"]
@@ -302,7 +344,7 @@ class RetrievalServiceVisual(RetrievalService):
                 positive_embeddings=positive_embeddings,
                 negative_embeddings=negative_embeddings,
             )
-        
+
         scores, img_ids = self.index.search(
             self.accumulated_query_embeddings["query_embedding"],
             top_k

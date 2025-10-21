@@ -102,6 +102,8 @@ async def apply_feedback_immediate(
     feedback_query: str,
     top_k: int,
     relevant_image_paths: List[str],
+    relevant_captions: str,
+    irrelevant_captions: str,
     annotator_boxes: List,
     fuse_query: bool = False
 ):
@@ -115,6 +117,8 @@ async def apply_feedback_immediate(
             query=feedback_query,
             top_k=top_k,
             relevant_image_paths=relevant_image_paths,
+            relevant_captions=relevant_captions,
+            irrelevant_captions=irrelevant_captions,
             annotator_json_boxes_list=annotator_boxes,
             fuse_initial_query=fuse_query
         )
@@ -169,6 +173,8 @@ def update_logs_feedback(
     exp_id: int,
     round_num: int,
     user_query: str,
+    relevant_captions: str,
+    irrelevant_captions: str,
     annotations: List,
 ):
     """Update logs with feedback information"""
@@ -177,6 +183,8 @@ def update_logs_feedback(
         "type": "feedback",
         "round": round_num,
         "user_query": user_query,
+        "relevant_captions": relevant_captions,
+        "irrelevant_captions": irrelevant_captions,
         "annotations": annotations,
     })
     try:
@@ -289,6 +297,17 @@ with gr.Blocks(title="VisualReF: Images Only", css=css) as demo:
         relevant_image_paths = gr.State(value=None)
 
         with gr.Row():
+            with gr.Column():
+                relevant_captions = gr.Textbox(
+                    label="Relevant details about the image",
+                    placeholder="Enter some relevant details about the image here..."
+                )
+                irrelevant_captions = gr.Textbox(
+                    label="Irrelevant details about the image",
+                    placeholder="Enter some irrelevant details about the image here..."
+                )
+
+        with gr.Row():
             apply_feedback_btn = gr.Button("Apply Feedback", variant="primary")
 
         async def handle_image_search(search_query, top_k):
@@ -314,6 +333,8 @@ with gr.Blocks(title="VisualReF: Images Only", css=css) as demo:
             top_k,
             image_paths,
             fuse_query,
+            relevant_captions,
+            irrelevant_captions,
             *annotator_boxes
         ):
             try:
@@ -328,6 +349,8 @@ with gr.Blocks(title="VisualReF: Images Only", css=css) as demo:
                     experiment_id,
                     retrieval_round,
                     feedback_query,
+                    relevant_captions,
+                    irrelevant_captions,
                     list(annotator_boxes)
                 )
 
@@ -335,6 +358,8 @@ with gr.Blocks(title="VisualReF: Images Only", css=css) as demo:
                     feedback_query,
                     top_k,
                     image_paths,
+                    relevant_captions,
+                    irrelevant_captions,
                     list(annotator_boxes),
                     fuse_query
                 )
@@ -352,7 +377,15 @@ with gr.Blocks(title="VisualReF: Images Only", css=css) as demo:
 
         apply_feedback_btn.click(
             fn=handle_apply_feedback,
-            inputs=[query, image_top_k, relevant_image_paths, fuse_initial_query, *annotator_json_boxes_list],
+            inputs=[
+                query,
+                image_top_k,
+                relevant_image_paths,
+                fuse_initial_query,
+                relevant_captions,
+                irrelevant_captions,
+                *annotator_json_boxes_list
+            ],
             outputs=[error_display, image_gallery, relevant_image_paths, *annotators],
         ).then(
             fn=lambda: [None for _ in annotator_json_boxes_list],
